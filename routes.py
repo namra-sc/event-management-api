@@ -1,6 +1,8 @@
 """HTTP endpoints. Each one calls a function in services.py and handles errors."""
 
-from fastapi import APIRouter, Depends, HTTPException
+import datetime
+
+from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -67,9 +69,15 @@ async def create_event(event: schemas.EventCreate, db: AsyncSession = Depends(ge
 
 
 @events_router.get("", response_model=list[schemas.Event])
-async def get_all_events(db: AsyncSession = Depends(get_db)):
-    """List events."""
-    return await services.get_events(db)
+async def get_all_events(
+    skip: int = Query(0, ge=0),
+    limit: int = Query(10, ge=1, le=100),
+    title: str | None = None,
+    date: datetime.date | None = None,
+    db: AsyncSession = Depends(get_db),
+):
+    """List events, optionally filtered by title and date."""
+    return await services.get_events(db, skip, limit, title, date)
 
 
 @events_router.get("/{id}", response_model=schemas.Event, responses=NOT_FOUND)
@@ -140,9 +148,14 @@ async def register_for_event(
 @registrations_router.get(
     "/events/{id}/registrations", response_model=list[schemas.Registration], responses=NOT_FOUND
 )
-async def get_event_registrations(id: int, db: AsyncSession = Depends(get_db)):
+async def get_event_registrations(
+    id: int,
+    skip: int = Query(0, ge=0),
+    limit: int = Query(10, ge=1, le=100),
+    db: AsyncSession = Depends(get_db),
+):
     """List the registrations of an event."""
-    registrations = await services.get_registrations(db, id)
+    registrations = await services.get_registrations(db, id, skip, limit)
     if registrations is None:
         raise HTTPException(status_code=404, detail="Event not found")
     return registrations
