@@ -45,3 +45,26 @@ class Registration(RegistrationCreate):
     event_id: int
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class UserCreate(BaseModel):
+    """Request body for creating an account."""
+
+    email: EmailStr
+    password: str = Field(min_length=8)
+
+
+class User(BaseModel):
+    """Account returned by the API (without the password)."""
+
+    id: int
+    email: EmailStr
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class Token(BaseModel):
+    """Access token returned after login."""
+
+    access_token: str
+    token_type: str = "bearer"

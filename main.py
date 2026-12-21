@@ -8,7 +8,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from db import create_table, engine
-from routes import events_router, registrations_router
+from routes import auth_router, events_router, registrations_router
 
 
 @asynccontextmanager
@@ -20,5 +20,6 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="Corporate Event Management API", lifespan=lifespan)
+app.include_router(auth_router)
 app.include_router(events_router)
 app.include_router(registrations_router)

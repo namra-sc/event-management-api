@@ -1,25 +1,68 @@
 """HTTP endpoints. Each one calls a function in services.py and handles errors."""
 
 from fastapi import APIRouter, Depends, HTTPException
+from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
 from sqlalchemy.ext.asyncio import AsyncSession
 
 import schemas
 import services
 from db import get_db
 
+auth_router = APIRouter(prefix="/auth", tags=["auth"])
 events_router = APIRouter(prefix="/events", tags=["events"])
-registrations_router = APIRouter(tags=["registrations"])
+
+# Reads the token from the request header and adds the Authorize button to Swagger
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl="auth/login")
 
 # Shown in Swagger next to the endpoints that can return these errors
+UNAUTHORIZED = {401: {"description": "Authentication required or invalid token"}}
 NOT_FOUND = {404: {"description": "Event or registration does not exist"}}
-CONFLICT = {409: {"description": "Duplicate registration or capacity reached"}}
+CONFLICT = {409: {"description": "Duplicate record or capacity reached"}}
+
+
+async def get_current_user(token: str = Depends(oauth2_scheme), db: AsyncSession = Depends(get_db)):
+    """Return the logged-in user, or a 401 error if the token is not valid."""
+    user = await services.get_user_by_token(db, token)
+    if user is None:
+        raise HTTPException(
+            status_code=401,
+            detail="Invalid or expired token",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    return user
+
+
+# ---------- Authentication ----------
+
+@auth_router.post("/signup", response_model=schemas.User, status_code=201, responses=CONFLICT)
+async def signup(user: schemas.UserCreate, db: AsyncSession = Depends(get_db)):
+    """Create an account."""
+    try:
+        return await services.create_user(db, user)
+    except ValueError as error:
+        raise HTTPException(status_code=409, detail=str(error))
+
+
+@auth_router.post("/login", response_model=schemas.Token, responses=UNAUTHORIZED)
+async def login(form: OAuth2PasswordRequestForm = Depends(), db: AsyncSession = Depends(get_db)):
+    """Log in and get an access token. Enter the email as username."""
+    token = await services.login(db, form.username, form.password)
+    if token is None:
+        raise HTTPException(status_code=401, detail="Incorrect email or password")
+    return {"access_token": token}
 
 
 # ---------- Events ----------
 
-@events_router.post("", response_model=schemas.Event, status_code=201)
+@events_router.post(
+    "",
+    response_model=schemas.Event,
+    status_code=201,
+    dependencies=[Depends(get_current_user)],
+    responses=UNAUTHORIZED,
+)
 async def create_event(event: schemas.EventCreate, db: AsyncSession = Depends(get_db)):
-    """Create a new event."""
+    """Create a new event (login required)."""
     return await services.create_event(db, event)
 
 
@@ -38,9 +81,14 @@ async def get_event_by_id(id: int, db: AsyncSession = Depends(get_db)):
     return event
 
 
-@events_router.put("/{id}", response_model=schemas.Event, responses=NOT_FOUND | CONFLICT)
+@events_router.put(
+    "/{id}",
+    response_model=schemas.Event,
+    dependencies=[Depends(get_current_user)],
+    responses=UNAUTHORIZED | NOT_FOUND | CONFLICT,
+)
 async def update_event(id: int, event: schemas.EventCreate, db: AsyncSession = Depends(get_db)):
-    """Update an event."""
+    """Update an event (login required)."""
     try:
         updated = await services.update_event(db, id, event)
     except ValueError as error:
@@ -50,14 +98,25 @@ async def update_event(id: int, event: schemas.EventCreate, db: AsyncSession = D
     return updated
 
 
-@events_router.delete("/{id}", status_code=204, responses=NOT_FOUND)
+@events_router.delete(
+    "/{id}",
+    status_code=204,
+    dependencies=[Depends(get_current_user)],
+    responses=UNAUTHORIZED | NOT_FOUND,
+)
 async def delete_event(id: int, db: AsyncSession = Depends(get_db)):
-    """Delete an event."""
+    """Delete an event (login required)."""
     if await services.delete_event(db, id) is None:
         raise HTTPException(status_code=404, detail="Event not found")
 
 
 # ---------- Registrations ----------
+
+# Every registration endpoint needs login because they show or change employee data
+registrations_router = APIRouter(
+    tags=["registrations"], dependencies=[Depends(get_current_user)], responses=UNAUTHORIZED
+)
+
 
 @registrations_router.post(
     "/events/{id}/registrations",

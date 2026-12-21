@@ -4,11 +4,23 @@ Services return None when a record does not exist. The routes turn that into a 4
 A broken business rule raises ValueError, which becomes a 409.
 """
 
+import os
+from datetime import datetime, timedelta, timezone
+
+import jwt
+from pwdlib import PasswordHash
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from models import Event, Registration
-from schemas import EventCreate, RegistrationCreate
+from models import Event, Registration, User
+from schemas import EventCreate, RegistrationCreate, UserCreate
+
+SECRET_KEY = os.environ["SECRET_KEY"]  # signs the tokens; the app stops here if it is missing
+ALGORITHM = "HS256"
+TOKEN_EXPIRE_MINUTES = 60
+
+password_hash = PasswordHash.recommended()
 
 
 # ---------- Events ----------
@@ -156,3 +168,50 @@ async def delete_registration(db: AsyncSession, registration_id: int):
     await db.delete(registration)
     await db.commit()
     return registration
+
+
+# ---------- Authentication ----------
+
+async def create_user(db: AsyncSession, data: UserCreate):
+    """Create a login account.
+
+    Input: db - active session; data - email and password.
+    Output: the saved User (ValueError if the email is taken).
+    Why: stores only a hash, so a leaked database does not reveal passwords.
+    """
+    user = User(email=data.email.lower(), hashed_password=password_hash.hash(data.password))
+    db.add(user)
+    try:
+        await db.commit()
+    except IntegrityError:  # the unique email column rejected the row
+        raise ValueError("Email is already registered")
+    return user
+
+
+async def login(db: AsyncSession, email: str, password: str):
+    """Check the credentials and create a JWT.
+
+    Input: db - active session; email and password from the login form.
+    Output: the token (str), or None if the email or password is wrong.
+    Why: the token proves who the user is on later requests.
+    """
+    user = await db.scalar(select(User).where(User.email == email.lower()))
+    if user is None or not password_hash.verify(password, user.hashed_password):
+        return None
+
+    expires = datetime.now(timezone.utc) + timedelta(minutes=TOKEN_EXPIRE_MINUTES)
+    return jwt.encode({"sub": str(user.id), "exp": expires}, SECRET_KEY, algorithm=ALGORITHM)
+
+
+async def get_user_by_token(db: AsyncSession, token: str):
+    """Find the user a token belongs to.
+
+    Input: db - active session; token - JWT from the request header.
+    Output: the User, or None if the token is invalid or expired.
+    Why: used to protect endpoints.
+    """
+    try:
+        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])  # checks signature and expiry
+    except jwt.InvalidTokenError:
+        return None
+    return await db.get(User, int(payload["sub"]))
