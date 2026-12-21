@@ -1,6 +1,6 @@
 """Database models (ORM tables) for the Event Management app."""
 
-from sqlalchemy import Column, Date, Integer, String
+from sqlalchemy import Column, Date, ForeignKey, Integer, String, UniqueConstraint
 
 from db import Base
 
@@ -15,3 +15,16 @@ class Event(Base):
     event_date = Column(Date, nullable=False)
     location = Column(String, nullable=False)
     capacity = Column(Integer, nullable=False)  # maximum number of attendees
+
+
+class Registration(Base):
+    """ORM model for the "registrations" table; one instance is one employee's place."""
+
+    __tablename__ = "registrations"
+    __table_args__ = (UniqueConstraint("event_id", "employee_email"),)  # blocks duplicates in the DB too
+
+    id = Column(Integer, primary_key=True)
+    # CASCADE: deleting an event also deletes its registrations
+    event_id = Column(Integer, ForeignKey("events.id", ondelete="CASCADE"), nullable=False)
+    employee_name = Column(String, nullable=False)
+    employee_email = Column(String, nullable=False)

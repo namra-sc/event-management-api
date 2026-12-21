@@ -2,7 +2,7 @@
 
 from datetime import date
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
 
 class EventBase(BaseModel):
@@ -27,3 +27,21 @@ class Event(EventBase):
     id: int
 
     model_config = ConfigDict(from_attributes=True)  # allows reading data from ORM objects
+
+
+class RegistrationCreate(BaseModel):
+    """Request body for registering an employee."""
+
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    employee_name: str = Field(min_length=1)
+    employee_email: EmailStr
+
+
+class Registration(RegistrationCreate):
+    """Registration returned by the API."""
+
+    id: int
+    event_id: int
+
+    model_config = ConfigDict(from_attributes=True)
