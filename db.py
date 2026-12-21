@@ -41,4 +41,4 @@ async def create_table():
     Why: sets up the database on startup so we don't create tables by hand.
     """
     async with engine.begin() as connection:
-        await connection.run_sync(Base.metadata.create_all)  # create_all is a sync function
+        await connection.run_sync(Base.metadata.create_all)  

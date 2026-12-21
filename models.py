@@ -14,17 +14,15 @@ class Event(Base):
     description = Column(String)
     event_date = Column(Date, nullable=False)
     location = Column(String, nullable=False)
-    capacity = Column(Integer, nullable=False)  # maximum number of attendees
+    capacity = Column(Integer, nullable=False)  
 
 
 class Registration(Base):
     """ORM model for the "registrations" table; one instance is one employee's place."""
 
     __tablename__ = "registrations"
-    __table_args__ = (UniqueConstraint("event_id", "employee_email"),)  # blocks duplicates in the DB too
-
+    __table_args__ = (UniqueConstraint("event_id", "employee_email"),)  
     id = Column(Integer, primary_key=True)
-    # CASCADE: deleting an event also deletes its registrations
     event_id = Column(Integer, ForeignKey("events.id", ondelete="CASCADE"), nullable=False)
     employee_name = Column(String, nullable=False)
     employee_email = Column(String, nullable=False)
@@ -36,4 +34,4 @@ class User(Base):
     __tablename__ = "users"
     id = Column(Integer, primary_key=True)
     email = Column(String, unique=True, nullable=False)
-    hashed_password = Column(String, nullable=False)  # the real password is never stored
+    hashed_password = Column(String, nullable=False) 

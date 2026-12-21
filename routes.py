@@ -13,10 +13,8 @@ from db import get_db
 auth_router = APIRouter(prefix="/auth", tags=["auth"])
 events_router = APIRouter(prefix="/events", tags=["events"])
 
-# Reads the token from the request header and adds the Authorize button to Swagger
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="auth/login")
 
-# Shown in Swagger next to the endpoints that can return these errors
 UNAUTHORIZED = {401: {"description": "Authentication required or invalid token"}}
 NOT_FOUND = {404: {"description": "Event or registration does not exist"}}
 CONFLICT = {409: {"description": "Duplicate record or capacity reached"}}
@@ -34,7 +32,6 @@ async def get_current_user(token: str = Depends(oauth2_scheme), db: AsyncSession
     return user
 
 
-# ---------- Authentication ----------
 
 @auth_router.post("/signup", response_model=schemas.User, status_code=201, responses=CONFLICT)
 async def signup(user: schemas.UserCreate, db: AsyncSession = Depends(get_db)):
@@ -54,7 +51,6 @@ async def login(form: OAuth2PasswordRequestForm = Depends(), db: AsyncSession = 
     return {"access_token": token}
 
 
-# ---------- Events ----------
 
 @events_router.post(
     "",
@@ -118,9 +114,6 @@ async def delete_event(id: int, db: AsyncSession = Depends(get_db)):
         raise HTTPException(status_code=404, detail="Event not found")
 
 
-# ---------- Registrations ----------
-
-# Every registration endpoint needs login because they show or change employee data
 registrations_router = APIRouter(
     tags=["registrations"], dependencies=[Depends(get_current_user)], responses=UNAUTHORIZED
 )

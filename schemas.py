@@ -8,7 +8,7 @@ from pydantic import BaseModel, ConfigDict, EmailStr, Field
 class EventBase(BaseModel):
     """Fields shared by every event schema."""
 
-    model_config = ConfigDict(str_strip_whitespace=True)  # a title of only spaces counts as empty
+    model_config = ConfigDict(str_strip_whitespace=True)  
 
     title: str = Field(min_length=1)
     description: str | None = None
@@ -26,7 +26,7 @@ class Event(EventBase):
 
     id: int
 
-    model_config = ConfigDict(from_attributes=True)  # allows reading data from ORM objects
+    model_config = ConfigDict(from_attributes=True)  
 
 
 class RegistrationCreate(BaseModel):

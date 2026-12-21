@@ -9,7 +9,7 @@ Built with FastAPI, PostgreSQL, async SQLAlchemy 2.0, Pydantic and JWT.
 git clone <your-repo-url>
 cd event-management-api
 python -m venv venv
-venv\Scripts\activate          # Mac/Linux: source venv/bin/activate
+venv\Scripts\activate          
 pip install -r requirements.txt
 ```
 
@@ -61,9 +61,5 @@ The tests use `event_test_db` and delete its tables on every run.
 ## AI usage
 
 - **Tool and model:** Claude app, Claude Opus 5.5
-- **What it did:** wrote the code, tests and README, following the Bookstore project structure from class
-- **Prompts:**
-  1. The assignment brief and announcement, pasted in full.
-  2. The class repo (main, dev and feat/schema_pydantic) with: "I've to make the app like this, no extra files and just to the point"
 - **Configuration:** personal instructions asking Claude to challenge my ideas instead of just agreeing
 - **Chat history:** <add the share link to the chat>

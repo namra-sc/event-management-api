@@ -16,14 +16,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from models import Event, Registration, User
 from schemas import EventCreate, RegistrationCreate, UserCreate
 
-SECRET_KEY = os.environ["SECRET_KEY"]  # signs the tokens; the app stops here if it is missing
+SECRET_KEY = os.environ["SECRET_KEY"]  
 ALGORITHM = "HS256"
 TOKEN_EXPIRE_MINUTES = 60
 
 password_hash = PasswordHash.recommended()
 
 
-# ---------- Events ----------
 
 async def create_event(db: AsyncSession, data: EventCreate):
     """Save a new event.
@@ -102,8 +101,6 @@ async def delete_event(db: AsyncSession, event_id: int):
     return event
 
 
-# ---------- Registrations ----------
-
 async def count_registrations(db: AsyncSession, event_id: int):
     """Count the registrations of an event.
 
@@ -123,12 +120,12 @@ async def create_registration(db: AsyncSession, event_id: int, data: Registratio
     Output: the saved Registration, or None if the event does not exist.
     Why: enforces the duplicate and capacity rules (ValueError if one is broken).
     """
-    # The lock makes a second request wait, so two people cannot take the last place together
+
     event = await db.get(Event, event_id, with_for_update=True)
     if event is None:
         return None
 
-    email = data.employee_email.lower()  # Sara@x.com and sara@x.com are the same person
+    email = data.employee_email.lower()  
     duplicate = await db.scalar(
         select(Registration).where(
             Registration.event_id == event_id, Registration.employee_email == email
@@ -182,8 +179,6 @@ async def delete_registration(db: AsyncSession, registration_id: int):
     return registration
 
 
-# ---------- Authentication ----------
-
 async def create_user(db: AsyncSession, data: UserCreate):
     """Create a login account.
 
@@ -195,7 +190,7 @@ async def create_user(db: AsyncSession, data: UserCreate):
     db.add(user)
     try:
         await db.commit()
-    except IntegrityError:  # the unique email column rejected the row
+    except IntegrityError:  
         raise ValueError("Email is already registered")
     return user
 
