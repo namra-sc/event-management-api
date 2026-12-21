@@ -7,3 +7,5 @@ python-dotenv==1.2.4
 PyJWT==2.15.1
 pwdlib[argon2]==0.4.2
 python-multipart==0.0.37
+pytest==9.2.0
+httpx==0.29.0
