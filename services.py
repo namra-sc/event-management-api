@@ -5,7 +5,7 @@ A broken business rule raises ValueError, which becomes a 409.
 """
 
 import os
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 
 import jwt
 from pwdlib import PasswordHash
@@ -38,14 +38,22 @@ async def create_event(db: AsyncSession, data: EventCreate):
     return event
 
 
-async def get_events(db: AsyncSession):
-    """Fetch all events.
+async def get_events(
+    db: AsyncSession, skip: int, limit: int, title: str | None, event_date: date | None
+):
+    """Fetch one page of events.
 
-    Input: db - active session.
+    Input: db - active session; skip/limit - page; title/event_date - optional filters.
     Output: list of Event objects.
     Why: powers the "list events" endpoint.
     """
-    result = await db.scalars(select(Event).order_by(Event.id))
+    query = select(Event)
+    if title:
+        query = query.where(Event.title.icontains(title, autoescape=True))  # ignores upper/lower case
+    if event_date:
+        query = query.where(Event.event_date == event_date)
+
+    result = await db.scalars(query.order_by(Event.id).offset(skip).limit(limit))
     return result.all()
 
 
@@ -139,17 +147,21 @@ async def create_registration(db: AsyncSession, event_id: int, data: Registratio
     return registration
 
 
-async def get_registrations(db: AsyncSession, event_id: int):
-    """Fetch the registrations of an event.
+async def get_registrations(db: AsyncSession, event_id: int, skip: int, limit: int):
+    """Fetch one page of registrations of an event.
 
-    Input: db - active session; event_id - event to look up.
+    Input: db - active session; event_id - event to look up; skip/limit - page.
     Output: list of Registration objects, or None if the event does not exist.
     Why: lets organisers see who is attending.
     """
     if await get_event(db, event_id) is None:
         return None
     result = await db.scalars(
-        select(Registration).where(Registration.event_id == event_id).order_by(Registration.id)
+        select(Registration)
+        .where(Registration.event_id == event_id)
+        .order_by(Registration.id)
+        .offset(skip)
+        .limit(limit)
     )
     return result.all()
 
